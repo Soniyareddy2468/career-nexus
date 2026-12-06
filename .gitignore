@@ -1,0 +1,9 @@
+# Local Firebase configuration
+backend/firebase-config.js
+
+# Local tooling
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
