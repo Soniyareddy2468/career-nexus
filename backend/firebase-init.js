@@ -29,7 +29,7 @@ export { app, auth, db, storage, configured, onAuthStateChanged, signOut };
 
 export async function registerAccount({ name, email, password, role, studentId = "" }) {
   if (!configured) throw new Error("Firebase is not configured. Follow backend/README.md first.");
-  const allowedRoles = ["student", "recruiter", "placement_officer", "super_admin"];
+  const allowedRoles = ["student", "recruiter"]; // Staff roles must be assigned by a trusted administrator.
   if (!allowedRoles.includes(role)) throw new Error("Please select a valid CareerNexus role.");
   const credential = await createUserWithEmailAndPassword(auth, email, password);
   await updateProfile(credential.user, { displayName: name });
