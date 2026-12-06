@@ -38,10 +38,10 @@ service cloud.firestore {
         && request.resource.data.studentUid == request.auth.uid;
       allow read: if signedIn() && (
         resource.data.studentUid == request.auth.uid ||
-        hasRole('recruiter') || isStaff()
+        resource.data.recruiterUid == request.auth.uid || isStaff()
       );
       allow update: if signedIn() && (
-        hasRole('recruiter') || isStaff()
+        resource.data.recruiterUid == request.auth.uid || isStaff()
       );
       allow delete: if isStaff();
     }
