@@ -124,6 +124,17 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
+-- SECURITY DEFINER helper avoids recursive RLS lookups when checking the current user's role.
+create or replace function public.current_user_role()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select p.role from public.profiles p where p.id = (select auth.uid())
+$;
+
 -- Users cannot promote themselves or change their account role.
 create or replace function public.prevent_profile_role_change()
 returns trigger
@@ -157,11 +168,7 @@ create policy "profile read self or placement staff" on public.profiles
 for select to authenticated
 using (
   id = (select auth.uid())
-  or exists (
-    select 1 from public.profiles p
-    where p.id = (select auth.uid())
-      and p.role in ('placement_officer','admin')
-  )
+  or public.current_user_role() in ('placement_officer','admin')
 );
 
 create policy "profile update self" on public.profiles
@@ -178,7 +185,7 @@ create policy "recruiter creates company" on public.companies
 for insert to authenticated
 with check (
   owner_user_id = (select auth.uid())
-  and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'recruiter')
+  and public.current_user_role() = 'recruiter'
 );
 
 create policy "owner updates company" on public.companies
@@ -192,7 +199,7 @@ for select to anon, authenticated
 using (
   status = 'published'
   or exists (select 1 from public.companies c where c.id = company_id and c.owner_user_id = (select auth.uid()))
-  or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role in ('placement_officer','admin'))
+  or public.current_user_role() in ('placement_officer','admin')
 );
 
 create policy "company owner creates jobs" on public.jobs
@@ -222,7 +229,7 @@ create policy "student applies to published job" on public.applications
 for insert to authenticated
 with check (
   student_user_id = (select auth.uid())
-  and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'student')
+  and public.current_user_role() = 'student'
   and exists (select 1 from public.jobs j where j.id = job_id and j.status = 'published')
 );
 
@@ -309,7 +316,7 @@ set search_path = ''
 as $
 begin
   if new.verification_status is distinct from old.verification_status and auth.uid() is not null then
-    if not exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin') then
+    if not public.current_user_role() = 'admin' then
       raise exception 'Only an administrator can change company verification status.';
     end if;
   end if;
