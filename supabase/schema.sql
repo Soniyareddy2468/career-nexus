@@ -222,7 +222,7 @@ using (
     select 1 from public.jobs j join public.companies c on c.id = j.company_id
     where j.id = job_id and c.owner_user_id = (select auth.uid())
   )
-  or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role in ('placement_officer','admin'))
+  or public.current_user_role() in ('placement_officer','admin')
 );
 
 create policy "student applies to published job" on public.applications
@@ -241,7 +241,7 @@ using (
     select 1 from public.jobs j join public.companies c on c.id = j.company_id
     where j.id = job_id and c.owner_user_id = (select auth.uid())
   )
-  or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role in ('placement_officer','admin'))
+  or public.current_user_role() in ('placement_officer','admin')
 )
 with check (
   student_user_id = (select auth.uid())
@@ -249,7 +249,7 @@ with check (
     select 1 from public.jobs j join public.companies c on c.id = j.company_id
     where j.id = job_id and c.owner_user_id = (select auth.uid())
   )
-  or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role in ('placement_officer','admin'))
+  or public.current_user_role() in ('placement_officer','admin')
 );
 
 -- Assessments and interviews: visible to the assigned student and relevant recruiter/placement staff.
@@ -261,7 +261,7 @@ using (
     select 1 from public.jobs j join public.companies c on c.id = j.company_id
     where j.id = job_id and c.owner_user_id = (select auth.uid())
   )
-  or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role in ('placement_officer','admin'))
+  or public.current_user_role() in ('placement_officer','admin')
 );
 
 create policy "recruiter assigns assessment" on public.assessments
@@ -284,7 +284,7 @@ using (
         or exists (select 1 from public.jobs j join public.companies c on c.id = j.company_id where j.id = a.job_id and c.owner_user_id = (select auth.uid()))
       )
   )
-  or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role in ('placement_officer','admin'))
+  or public.current_user_role() in ('placement_officer','admin')
 );
 
 create policy "recruiter schedules interview" on public.interviews
@@ -316,7 +316,7 @@ set search_path = ''
 as $
 begin
   if new.verification_status is distinct from old.verification_status and auth.uid() is not null then
-    if not public.current_user_role() = 'admin' then
+    if public.current_user_role() is distinct from 'admin' then
       raise exception 'Only an administrator can change company verification status.';
     end if;
   end if;
