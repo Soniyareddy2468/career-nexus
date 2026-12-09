@@ -14,6 +14,12 @@ CareerNexus is a modern college placement management platform concept designed t
 - Responsive desktop/tablet/mobile design
 - Demo login interaction
 
+## Database foundation
+
+A Supabase PostgreSQL schema with row-level security is available in `supabase/schema.sql`. Follow [Supabase setup instructions](supabase/SETUP.md) before connecting real user accounts.
+
+**Important:** The current login, recruiter portal, and student dashboard still contain demo/local-browser behavior. The database schema is a foundation, not a completed production integration. Do not use the demo build for real student records.
+
 ## Planned full-stack modules
 
 - Role-based authentication
