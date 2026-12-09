@@ -54,8 +54,10 @@
 
   <footer><div class="brand"><span class="brand-mark">CN</span><span>Career<span>Nexus</span></span></div><p>CareerNexus © 2026 | Connecting Students, Skills & Opportunities.</p></footer>
 
-  <div id="loginModal" class="modal hidden"><div class="modal-box"><button class="close" onclick="closeLogin()">×</button><div class="brand"><span class="brand-mark">CN</span><span>Career<span>Nexus</span></span></div><h2 id="loginTitle">Welcome back</h2><p id="loginSubtitle">Sign in to continue.</p><form onsubmit="demoLogin(event)"><label>Email<input id="email" type="email" placeholder="you@college.edu" required></label><label>Password<input type="password" placeholder="••••••••" required></label><button class="btn btn-primary full" type="submit">Sign in</button></form><div class="demo-note">Demo interface · Connect backend authentication for production use.</div></div></div>
+  <div id="loginModal" class="modal hidden"><div class="modal-box"><button class="close" onclick="closeLogin()">×</button><div class="brand"><span class="brand-mark">CN</span><span>Career<span>Nexus</span></span></div><h2 id="loginTitle">Welcome back</h2><p id="loginSubtitle">Sign in to continue.</p><form onsubmit="demoLogin(event)"><label>Email<input id="email" type="email" placeholder="you@college.edu" required></label><label>Password<input id="password" type="password" placeholder="••••••••" required></label><button class="btn btn-primary full" type="submit">Sign in</button></form><div class="demo-note">Authentication setup in progress.</div></div></div>
   <div id="toast" class="toast"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-client.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
