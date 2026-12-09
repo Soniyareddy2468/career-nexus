@@ -131,9 +131,9 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select p.role from public.profiles p where p.id = (select auth.uid())
-$;
+$$;
 
 -- Users cannot promote themselves or change their account role.
 create or replace function public.prevent_profile_role_change()
@@ -313,7 +313,7 @@ create or replace function public.protect_company_verification()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if new.verification_status is distinct from old.verification_status and auth.uid() is not null then
     if public.current_user_role() is distinct from 'admin' then
@@ -322,7 +322,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists protect_company_verification_status on public.companies;
 create trigger protect_company_verification_status
@@ -333,14 +333,14 @@ create or replace function public.protect_application_decision()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if old.student_user_id = auth.uid() and new.status is distinct from old.status then
     raise exception 'Students cannot change recruiter application decisions.';
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists protect_application_status on public.applications;
 create trigger protect_application_status
