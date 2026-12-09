@@ -301,4 +301,44 @@ for update to authenticated
 using (user_id = (select auth.uid()))
 with check (user_id = (select auth.uid()));
 
--- Admin account roles should be assigned manually by a trusted project owner in the Supabase dashboard.
+-- Prevent recruiters from approving their own company and students from changing application decisions.
+create or replace function public.protect_company_verification()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if new.verification_status is distinct from old.verification_status and auth.uid() is not null then
+    if not exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin') then
+      raise exception 'Only an administrator can change company verification status.';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists protect_company_verification_status on public.companies;
+create trigger protect_company_verification_status
+  before update on public.companies
+  for each row execute procedure public.protect_company_verification();
+
+create or replace function public.protect_application_decision()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if old.student_user_id = auth.uid() and new.status is distinct from old.status then
+    raise exception 'Students cannot change recruiter application decisions.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists protect_application_status on public.applications;
+create trigger protect_application_status
+  before update on public.applications
+  for each row execute procedure public.protect_application_decision();
+
+-- Admin account roles and company verification should be assigned only by a trusted project owner
+-- through the Supabase dashboard SQL editor or another trusted server-side admin process.
