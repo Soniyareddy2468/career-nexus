@@ -131,7 +131,14 @@ async function demoSignup(event) {
     document.getElementById('password').value = '';
     updateAuthForm();
   } catch (error) {
-    showToast(error.message || 'Could not create your account.');
+    const message = String(error.message || '').toLowerCase();
+    if (message.includes('rate limit') || message.includes('email rate') || message.includes('email limit')) {
+      showToast('Supabase email limit reached. Please wait before trying again, or ask the project owner to configure custom SMTP in Supabase Authentication settings. Do not keep clicking Create account.');
+    } else if (message.includes('already registered') || message.includes('already been registered')) {
+      showToast('This email is already registered. Switch to Sign in or use Forgot password.');
+    } else {
+      showToast(error.message || 'Could not create your account.');
+    }
   } finally {
     if (submitButton) { submitButton.disabled = false; submitButton.textContent = originalText; }
   }
