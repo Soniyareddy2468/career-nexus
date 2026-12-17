@@ -4,9 +4,17 @@ const subtitle = document.getElementById('loginSubtitle');
 let selectedRole = 'Student';
 let authMode = 'signin';
 
+function clearLoginFields() {
+  const email = document.getElementById('email');
+  const password = document.getElementById('password');
+  if (email) email.value = '';
+  if (password) password.value = '';
+}
+
 function openLogin(role) {
   selectedRole = role || 'Student';
   authMode = 'signin';
+  clearLoginFields();
   updateAuthForm();
   modal.classList.remove('hidden');
   document.getElementById('email').focus();
@@ -14,6 +22,7 @@ function openLogin(role) {
 
 function closeLogin() {
   modal.classList.add('hidden');
+  clearLoginFields();
 }
 
 function updateAuthForm() {
@@ -39,6 +48,7 @@ function updateAuthForm() {
 function toggleAuthMode() {
   authMode = authMode === 'signin' ? 'signup' : 'signin';
   selectedRole = 'Student';
+  clearLoginFields();
   updateAuthForm();
 }
 
@@ -128,7 +138,7 @@ async function demoSignup(event) {
     }
     authMode = 'signin';
     selectedRole = 'Student';
-    document.getElementById('password').value = '';
+    clearLoginFields();
     updateAuthForm();
   } catch (error) {
     const message = String(error.message || '').toLowerCase();
