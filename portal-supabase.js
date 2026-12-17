@@ -40,6 +40,12 @@
  window.cnJobStatus=async(id,status)=>{let {error}=await db.from('jobs').update({status}).eq('id',id);if(error)return say(error.message);await refresh()};
  window.cnStatus=async(id,status)=>{if(!status)return;let {error}=await db.from('applications').update({status}).eq('id',id);if(error)return say(error.message);say('Application updated');await refresh()};
  async function refresh(){try{await load();render()}catch(e){say(e.message)}}
+ window.showLiveNotifications=async function(){
+  const {data,error}=await db.from('notifications').select('message,is_read,created_at').order('created_at',{ascending:false}).limit(15);
+  if(error)return say(error.message);
+  const body=(data||[]).map(n=>'<div class="check"><span>'+esc(n.message)+'</span><small>'+new Date(n.created_at).toLocaleString()+'</small></div>').join('')||'<p class="muted">No notifications yet.</p>';
+  $('modal').innerHTML='<div class="modalbox"><div class="modalbox-head"><h3>Notifications</h3><button class="close" onclick="cnClose()">×</button></div>'+body+'</div>';$('modal').classList.remove('hidden');
+ };
  async function init(){
   if(!db)throw Error('Supabase client did not load.');
   let s=await db.auth.getSession();if(!s.data.session){location.replace('index.html');return}user=s.data.session.user;
