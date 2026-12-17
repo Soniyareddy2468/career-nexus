@@ -60,7 +60,7 @@ with check (
 
 -- Only the recipient can mark notifications as read; the app never accepts
 -- client-supplied user IDs for notification creation.
-create or replace function public.create_career_notification()
+create or replace function public.notify_new_application()
 returns trigger
 language plpgsql
 security definer
@@ -68,34 +68,15 @@ set search_path = ''
 as $$
 declare
   recipient uuid;
-  message_text text;
 begin
-  if tg_table_name = 'applications' then
-    if tg_op = 'INSERT' then
-      select owner_user_id into recipient
-      from public.jobs j join public.companies c on c.id=j.company_id
-      where j.id=new.job_id;
-      message_text := 'A new application has been submitted.';
-      if recipient is not null then
-        insert into public.notifications(user_id,message) values(recipient,message_text);
-      end if;
-      return new;
-    elsif tg_op = 'UPDATE' and new.status is distinct from old.status then
-      message_text := 'Your application status changed to ' || replace(new.status,'_',' ') || '.';
-      insert into public.notifications(user_id,message) values(new.student_user_id,message_text);
-      return new;
-    end if;
-  elsif tg_table_name = 'assessments' and tg_op = 'INSERT' then
+  select c.owner_user_id into recipient
+  from public.jobs j
+  join public.companies c on c.id = j.company_id
+  where j.id = new.job_id;
+
+  if recipient is not null then
     insert into public.notifications(user_id,message)
-    values(new.student_user_id,'A new assessment has been assigned: ' || new.title);
-    return new;
-  elsif tg_table_name = 'interviews' and tg_op = 'INSERT' then
-    select student_user_id into recipient from public.applications where id=new.application_id;
-    if recipient is not null then
-      insert into public.notifications(user_id,message)
-      values(recipient,'An interview has been scheduled: ' || new.round_name || ' on ' || to_char(new.scheduled_at,'DD Mon YYYY HH24:MI'));
-    end if;
-    return new;
+    values(recipient,'A new application has been submitted.');
   end if;
   return new;
 end;
@@ -104,22 +85,7 @@ $$;
 drop trigger if exists notify_application_created on public.applications;
 create trigger notify_application_created
 after insert on public.applications
-for each row execute function public.create_career_notification();
-
-drop trigger if exists notify_application_status_changed on public.applications;
-create trigger notify_application_status_changed
-after update of status on public.applications
-for each row execute function public.create_career_notification();
-
-drop trigger if exists notify_assessment_assigned on public.assessments;
-create trigger notify_assessment_assigned
-after insert on public.assessments
-for each row execute function public.create_career_notification();
-
-drop trigger if exists notify_interview_scheduled on public.interviews;
-create trigger notify_interview_scheduled
-after insert on public.interviews
-for each row execute function public.create_career_notification();
+for each row execute function public.notify_new_application();
 
 -- Ensure authenticated users can read/write their own notification records only.
 drop policy if exists "read own notifications" on public.notifications;
