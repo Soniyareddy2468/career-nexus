@@ -2,17 +2,44 @@ const modal = document.getElementById('loginModal');
 const title = document.getElementById('loginTitle');
 const subtitle = document.getElementById('loginSubtitle');
 let selectedRole = 'Student';
+let authMode = 'signin';
 
 function openLogin(role) {
-  selectedRole = role;
-  title.textContent = role + ' Login';
-  subtitle.textContent = 'Sign in to your CareerNexus ' + role.toLowerCase() + ' workspace.';
+  selectedRole = role || 'Student';
+  authMode = 'signin';
+  updateAuthForm();
   modal.classList.remove('hidden');
   document.getElementById('email').focus();
 }
 
 function closeLogin() {
   modal.classList.add('hidden');
+}
+
+function updateAuthForm() {
+  const heading = authMode === 'signup' ? 'Create student account' : selectedRole + ' Login';
+  title.textContent = heading;
+  subtitle.textContent = authMode === 'signup'
+    ? 'Create your free CareerNexus student account.'
+    : 'Sign in to your CareerNexus ' + selectedRole.toLowerCase() + ' workspace.';
+  const submit = modal.querySelector('button[type="submit"]');
+  if (submit) submit.textContent = authMode === 'signup' ? 'Create account' : 'Sign in';
+  const nameField = document.getElementById('fullNameField');
+  if (nameField) nameField.hidden = authMode !== 'signup';
+  const modeLink = document.getElementById('authModeLink');
+  if (modeLink) modeLink.textContent = authMode === 'signup'
+    ? 'Already have an account? Sign in'
+    : "New student? Create an account";
+  const note = modal.querySelector('.demo-note');
+  if (note) note.textContent = authMode === 'signup'
+    ? 'Student accounts are created with student access. Staff roles are assigned by an administrator.'
+    : 'Use the email and password registered with CareerNexus.';
+}
+
+function toggleAuthMode() {
+  authMode = authMode === 'signin' ? 'signup' : 'signin';
+  selectedRole = 'Student';
+  updateAuthForm();
 }
 
 modal.addEventListener('click', (event) => {
@@ -25,47 +52,30 @@ document.addEventListener('keydown', (event) => {
 
 async function demoLogin(event) {
   event.preventDefault();
+  if (authMode === 'signup') return demoSignup(event);
 
   const client = window.cnSupabase;
-  if (!client) {
-    showToast('Connection not ready. Refresh the page and try again.');
-    return;
-  }
+  if (!client) return showToast('Supabase connection is not ready. Refresh and try again.');
 
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
   const submitButton = event.submitter || event.target.querySelector('button[type="submit"]');
   const originalText = submitButton ? submitButton.textContent : 'Sign in';
-
-  if (submitButton) {
-    submitButton.disabled = true;
-    submitButton.textContent = 'Signing in...';
-  }
+  if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'Signing in...'; }
 
   try {
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
-
     const user = data.user;
     if (!user) throw new Error('Supabase did not return a user account.');
 
     const { data: profile, error: profileError } = await client
-      .from('profiles')
-      .select('role, full_name')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError) {
+      .from('profiles').select('role, full_name').eq('id', user.id).single();
+    if (profileError || !profile) {
       await client.auth.signOut();
-      throw new Error('Could not load your CareerNexus profile. Please contact the placement administrator.');
+      throw new Error('Your CareerNexus profile was not found. Ask the administrator to check the profiles table and signup trigger.');
     }
 
-    const roleRoutes = {
-      student: 'dashboard.html',
-      recruiter: 'portal.html',
-      placement_officer: 'portal.html',
-      admin: 'portal.html'
-    };
     const expectedRole = {
       Student: 'student',
       Recruiter: 'recruiter',
@@ -75,19 +85,67 @@ async function demoLogin(event) {
 
     if (profile.role !== expectedRole) {
       await client.auth.signOut();
-      throw new Error('This account does not have ' + selectedRole + ' access. Please choose the correct login or contact your administrator.');
+      throw new Error('This account does not have ' + selectedRole + ' access. Choose the correct login or contact your administrator.');
     }
 
     closeLogin();
-    window.location.href = roleRoutes[profile.role];
+    const routes = { student: 'dashboard.html', recruiter: 'portal.html?role=Recruiter',
+      placement_officer: 'portal.html?role=Placement%20Officer', admin: 'portal.html?role=Super%20Admin' };
+    window.location.href = routes[profile.role];
   } catch (error) {
     showToast(error.message || 'Sign-in failed. Please try again.');
   } finally {
-    if (submitButton) {
-      submitButton.disabled = false;
-      submitButton.textContent = originalText;
-    }
+    if (submitButton) { submitButton.disabled = false; submitButton.textContent = originalText; }
   }
+}
+
+async function demoSignup(event) {
+  event.preventDefault();
+  const client = window.cnSupabase;
+  if (!client) return showToast('Supabase connection is not ready. Refresh and try again.');
+
+  const fullName = document.getElementById('fullName').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  if (!fullName) return showToast('Please enter your full name.');
+  if (password.length < 8) return showToast('Use a password with at least 8 characters.');
+
+  const submitButton = event.submitter || event.target.querySelector('button[type="submit"]');
+  const originalText = submitButton ? submitButton.textContent : 'Create account';
+  if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'Creating account...'; }
+
+  try {
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: fullName } }
+    });
+    if (error) throw error;
+    if (data.session) {
+      showToast('Account created. You can now sign in.');
+    } else {
+      showToast('Account created. Check your email to confirm, then sign in.');
+    }
+    authMode = 'signin';
+    selectedRole = 'Student';
+    document.getElementById('password').value = '';
+    updateAuthForm();
+  } catch (error) {
+    showToast(error.message || 'Could not create your account.');
+  } finally {
+    if (submitButton) { submitButton.disabled = false; submitButton.textContent = originalText; }
+  }
+}
+
+async function resetPassword() {
+  const client = window.cnSupabase;
+  const email = document.getElementById('email').value.trim();
+  if (!client) return showToast('Supabase connection is not ready.');
+  if (!email) return showToast('Enter your email address first.');
+  const { error } = await client.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + window.location.pathname
+  });
+  showToast(error ? error.message : 'Password reset link sent. Check your email.');
 }
 
 function showToast(message) {
@@ -96,3 +154,9 @@ function showToast(message) {
   toast.classList.add('show');
   setTimeout(() => toast.classList.remove('show'), 4500);
 }
+
+window.openLogin = openLogin;
+window.closeLogin = closeLogin;
+window.demoLogin = demoLogin;
+window.toggleAuthMode = toggleAuthMode;
+window.resetPassword = resetPassword;
