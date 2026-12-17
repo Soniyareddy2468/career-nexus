@@ -2,57 +2,46 @@
 
 **Connecting Students, Skills & Opportunities.**
 
-CareerNexus is a modern college placement management platform concept designed to connect students, recruiters and placement teams through one workflow.
+CareerNexus is a campus placement management platform connecting students, recruiters and placement teams through one shared workflow.
 
-## Implemented application modules
+## Current modules
 
-- Responsive landing page and Supabase email/password authentication
-- Student dashboard backed by Supabase profiles, published jobs, applications, assessments, interviews and notifications
-- Recruiter workspace for company registration, job publishing, applicant review, CSV export, assessment assignment and interview scheduling
-- Placement Officer and Super Admin workspace with student directory, placement views and role-specific company access
-- Role-based access enforced through Supabase Row Level Security policies
-- Responsive desktop/tablet/mobile layouts
-- Password reset flow and student-only public signup
+- **Authentication:** Supabase email/password sign-in, student-only public signup, password reset and role-based redirects.
+- **Student workspace:** Live student profile, published job/internship listings, eligibility matching, applications, assessments, interviews, notifications and profile completion.
+- **Recruiter workspace:** Company registration, job publishing after company approval, applicant review, application status updates, CSV export, assessment assignment and interview scheduling.
+- **Placement Officer workspace:** Student directory, placement pipeline, application review, assessments, interviews and analytics.
+- **Super Admin workspace:** Company verification, partner company oversight and placement operations.
+- **NexusAI:** Rule-based placement guidance demo.
+- **Responsive frontend:** Desktop, tablet and mobile layouts.
 
-## Database and deployment status
+## Technology
 
-The Supabase schema and additional portal permissions migration are in `supabase/`. The initial schema alone is not enough for every portal feature: run `supabase/portal_permissions.sql` as well. Follow [Supabase setup instructions](supabase/SETUP.md) and complete the verification checklist before using real student records.
+- HTML, CSS and JavaScript
+- Supabase Auth
+- Supabase PostgreSQL
+- Supabase Row Level Security (RLS)
+- GitHub Pages
 
-**External setup still required:** configure a custom SMTP provider in Supabase to avoid the built-in email sender's strict signup/reset limits; set the correct GitHub Pages URL in Supabase Auth redirect settings; create and assign verified staff roles from the Supabase SQL Editor. This repository does not contain a service-role key or SMTP credentials. NexusAI career guidance currently uses a rule-based demo response and is not connected to a hosted LLM.
+## Setup
 
-## Planned full-stack modules
+Follow [Supabase setup instructions](supabase/SETUP.md). Run the SQL files in this order:
 
-- Role-based authentication
-- Student profiles and resumes
-- Recruiter/company management
-- Placement drives and eligibility engine
-- Applications and shortlist workflow
-- Online assessments
-- Interview scheduling
-- Notifications
-- Placement analytics
-- AI resume analysis
-- AI skill-gap analysis
-- AI career recommendations
-- NexusAI placement chatbot
-- Resume builder
-- PostgreSQL/Supabase database
+1. `supabase/schema.sql`
+2. `supabase/portal_permissions.sql`
+3. `supabase/migrations/20261217_production_hardening.sql`
 
-## GitHub Pages
+Then configure the Supabase Auth Site URL/redirect URLs and custom SMTP. Create verified staff accounts and assign their roles from the Supabase SQL Editor. Public signups are student-only by design.
 
-The current frontend is static and can be published with GitHub Pages.
+## Live project
 
-1. Open **Settings → Pages** in this repository.
-2. Under **Build and deployment**, select **Deploy from a branch**.
-3. Select **main** and **/ (root)**.
-4. Save and wait for deployment.
+- Website: https://soniyareddy2468.github.io/career-nexus/
+- Recruiter / Placement Officer / Super Admin portal: https://soniyareddy2468.github.io/career-nexus/portal.html
+- GitHub repository: https://github.com/Soniyareddy2468/career-nexus
 
-The live URL will be:
+## Honest implementation notes
 
-`https://soniyareddy2468.github.io/career-nexus/`
+The Supabase-backed student and staff workflows are implemented in the frontend. The database migrations must be applied to the live Supabase project before all permissions and notifications work as intended. Live end-to-end verification with separate student, recruiter, placement-officer and admin accounts remains necessary.
 
-## Project title
+NexusAI currently returns rule-based demo guidance; it is not connected to a hosted LLM. Resume and skill-gap screens are frontend utilities, not a verified third-party ATS scoring service. Landing-page placement metrics and example company/job data are illustrative sample content, not verified institutional results.
 
-**CareerNexus: AI-Powered College Placement Management and Career Recommendation System**
-
-> Demo statistics and company names shown in the interface are sample data and should be replaced with verified institutional data for production deployment.
+Never put a Supabase service-role key, database password or SMTP credentials in frontend files.
