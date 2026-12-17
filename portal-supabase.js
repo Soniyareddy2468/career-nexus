@@ -78,6 +78,8 @@
   $('userName').textContent=profile.full_name||user.email;$('userAvatar').textContent=(profile.full_name||user.email).slice(0,2).toUpperCase();
   document.querySelector('.role-tabs').innerHTML='<span class="muted">'+profile.role.replace('_',' ')+'</span>';
   await load();
+  const unreadResult=await db.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).eq('is_read',false);
+  if(!unreadResult.error&&$('liveNotificationCount'))$('liveNotificationCount').textContent=String(unreadResult.count||0);
   document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{S.page=b.dataset.page;render()});
   document.querySelector('.head-actions').insertAdjacentHTML('beforeend','<button class="btn secondary" id="cnLogout">Sign out</button>');
   $('cnLogout').onclick=async()=>{await db.auth.signOut();location.replace('index.html')};
