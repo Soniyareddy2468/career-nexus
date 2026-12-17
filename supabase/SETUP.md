@@ -1,48 +1,72 @@
 # CareerNexus — Supabase setup
 
-CareerNexus currently has a static GitHub Pages frontend and a browser-local demo store. This migration adds the PostgreSQL schema and row-level security needed for real multi-user data. The UI is not connected to Supabase yet; that is the next integration step.
+CareerNexus uses GitHub Pages for the frontend and Supabase Auth, Postgres and Row Level Security for account and placement data.
 
-## 1. Create the Supabase project
+## 1. Database setup
 
-1. Sign in at https://supabase.com and create a new project.
-2. Choose a project name such as `careernexus`, set a strong database password, and select a region close to your users.
-3. Wait until the project is ready.
-4. Open **SQL Editor → New query**.
-5. Open this repository's `supabase/schema.sql`, copy all its contents into the SQL editor, and run it.
-6. Open **Project Settings → API** and copy the Project URL and the publishable/anon key.
+1. Open the Supabase project SQL Editor.
+2. Run the complete `supabase/schema.sql` file once.
+3. Then run the complete `supabase/portal_permissions.sql` file. This second migration adds recruiter applicant visibility, administrator company approval permissions and automatic student notifications.
+4. Keep Row Level Security enabled on all public tables.
 
-## 2. Important key safety
+## 2. Authentication
 
-- The Project URL and publishable/anon key are intended for browser use.
-- Never put the `service_role` key, database password, or any secret key in HTML, JavaScript, GitHub, or GitHub Pages.
-- Row Level Security is enabled on the application tables. Keep it enabled.
-- New signups receive the `student` role by default. Do not allow users to choose their own recruiter, placement officer, or admin role at signup.
-- Assign trusted staff roles only from a secure administrator workflow / Supabase SQL Editor after verifying the person's identity.
+1. In Authentication → Providers → Email, enable Email sign-in.
+2. Configure the Site URL and redirect URLs to include the deployed CareerNexus GitHub Pages URL.
+3. Supabase's built-in email sender has strict rate limits. For real student signups, configure a custom SMTP provider in Supabase Authentication settings.
+4. Do not repeatedly retry signup after an email rate-limit error.
 
-## 3. First admin / staff setup
+## 3. First administrator and staff roles
 
-After a verified account has signed up, use the Supabase SQL Editor to assign a staff role. Replace the email and role carefully:
+New signups are always assigned the `student` role. Do not add a role selector to public signup.
+
+After the intended staff member has signed up and their identity has been verified, assign the role in Supabase SQL Editor. Example:
 
 ```sql
 update public.profiles
 set role = 'admin'
-where email = 'your-verified-admin-email@example.com';
+where email = 'verified-admin@example.com';
+
+-- Other trusted roles:
+-- update public.profiles set role = 'placement_officer' where email = 'verified-officer@example.com';
+-- update public.profiles set role = 'recruiter' where email = 'verified-recruiter@example.com';
 ```
 
-Use `placement_officer` or `recruiter` as appropriate for other verified staff. A recruiter must have a company record created and approved by an administrator before publishing jobs.
+Replace the example email with the verified account email. Run role assignments only from the trusted Supabase SQL Editor; public users cannot promote themselves.
 
-## 4. What is not complete yet
+## 4. Recruiter onboarding
 
-This schema is the database foundation only. The next code step is to connect the login/signup screens, student dashboard, recruiter portal, and placement officer/admin tools to Supabase Auth and these tables. Until that integration is finished and tested, the existing demo login and localStorage workflow remain demo-only and must not be used for real student records.
+1. Assign the verified user the `recruiter` role.
+2. The recruiter signs in and registers their company.
+3. A Super Admin reviews and approves the company.
+4. After approval, the recruiter can publish jobs.
+5. Students can browse published jobs and apply once per job.
+6. Recruiters can review applicants for their own company jobs and update application statuses.
+7. Status changes, assessment assignments and interview scheduling create student notifications when those database actions are performed.
 
-## 5. Test checklist after integration
+## 5. Deployment
 
-- Sign up a student and verify a `profiles` row is created.
-- Sign out and sign in again.
-- Confirm a student cannot read another student's private profile or notifications.
-- Confirm a student cannot change their role or change an application decision.
-- Confirm a recruiter cannot approve their own company.
-- Confirm a recruiter can publish jobs only after company approval.
-- Confirm students can apply once per job.
-- Confirm recruiters can see applicants only for their own jobs.
-- Confirm placement staff can access the placement workflows they are authorized to manage.
+The frontend is deployed through GitHub Pages from the repository's configured Pages branch/folder. Changes committed to the default branch are published by GitHub Pages after its deployment finishes.
+
+- Website: https://soniyareddy2468.github.io/career-nexus/
+- Repository: https://github.com/Soniyareddy2468/career-nexus
+
+## 6. Verification checklist
+
+Test using separate student, recruiter, placement-officer and admin accounts:
+
+- Student signup creates a profile with role `student`.
+- Student sign-in opens the student dashboard.
+- Recruiter sign-in opens the recruiter portal.
+- Placement officer and admin sign-in open the same portal with permissions determined by their database role.
+- Recruiter company registration creates a pending company.
+- Admin can approve/reject pending companies.
+- Recruiter can publish jobs only for an approved company.
+- Student can apply once to a published job.
+- Recruiter can view applicants only for their own jobs.
+- Placement staff can review placement records.
+- Student application status changes generate notifications.
+
+## Important
+
+The source code and SQL migrations are committed, but this project has not been authenticated and end-to-end tested against your live Supabase account from this chat. You must run the second SQL migration, configure email delivery, and test with the separate role accounts before using real student data. Never add a Supabase service-role key or database password to frontend files.
