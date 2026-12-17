@@ -157,7 +157,7 @@
     window.showNotifications = async function() {
       const panel = document.getElementById('notificationPanel');
       if (!panel) return;
-      panel.innerHTML = '<div class="notif-head"><b>Notifications</b><button onclick="document.getElementById(\\'notificationPanel\\').classList.add(\\'hidden\\')">×</button></div>' +
+      panel.innerHTML = '<div class="notif-head"><b>Notifications</b><button onclick="document.getElementById(\'notificationPanel\').classList.add(\'hidden\')">×</button></div>' +
         ((data || []).map(n => '<div class="notif"><span>' + esc(n.message) + '</span><small>' + esc(new Date(n.created_at).toLocaleString()) + '</small></div>').join('') || '<div class="notif">No notifications.</div>');
       panel.classList.remove('hidden');
       const unreadIds = (data || []).filter(n => !n.is_read).map(n => n.id);
