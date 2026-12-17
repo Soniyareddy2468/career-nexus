@@ -103,7 +103,7 @@ begin
     end if;
     return new;
   end if;
-  return coalesce(new,old);
+  return new;
 end;
 $$;
 
