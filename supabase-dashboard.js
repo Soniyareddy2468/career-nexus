@@ -50,7 +50,8 @@
     const container = document.getElementById('jobContainer');
     if (container) renderJobs(jobsCache);
     const eligible = document.querySelector('.stats > div:nth-child(2) strong');
-    if (eligible) eligible.textContent = String(jobsCache.length);
+    if (eligible) eligible.textContent = String(eligibleJobs().length);
+    renderOverview();
   }
 
   window.renderJobs = function(list) {
@@ -111,6 +112,8 @@
       .select('id,title,instructions,due_at,status,score,jobs(title,companies(name))')
       .eq('student_user_id', currentUser.id).order('created_at', { ascending: false });
     if (error) throw error;
+    window.cnUpcomingAssessments = data || [];
+    renderOverview();
     const target = document.getElementById('assessmentContainer');
     if (!target) return;
     target.innerHTML = data?.length ? data.map(a => '<article class="card"><span class="pill">' +
@@ -127,6 +130,8 @@
       .select('id,round_name,scheduled_at,mode,meeting_url,location,status,applications(jobs(title,companies(name)))')
       .order('scheduled_at', { ascending: true });
     if (error) throw error;
+    window.cnUpcomingInterviews = (data || []).filter(i => new Date(i.scheduled_at) >= new Date() && i.status === 'scheduled');
+    renderOverview();
     const target = document.getElementById('interviewContainer');
     if (!target) return;
     const rows = data || [];
@@ -158,6 +163,100 @@
     };
   }
 
+
+  function eligibleJobs() {
+    const today = new Date().toISOString().slice(0, 10);
+    return jobsCache.filter(job => {
+      if (job.application_deadline && job.application_deadline < today) return false;
+      if (job.eligible_branches?.length && currentProfile.branch &&
+          !job.eligible_branches.some(b => String(b).toLowerCase() === String(currentProfile.branch).toLowerCase())) return false;
+      if (job.min_cgpa != null && currentProfile.cgpa != null &&
+          Number(currentProfile.cgpa) < Number(job.min_cgpa)) return false;
+      if (job.graduation_year != null && currentProfile.graduation_year != null &&
+          Number(currentProfile.graduation_year) !== Number(job.graduation_year)) return false;
+      return true;
+    });
+  }
+
+  function renderOverview() {
+    const list = document.getElementById('recommendedJobs');
+    const eligibleCount = document.getElementById('eligibleJobCount');
+    const matches = eligibleJobs();
+    if (eligibleCount) eligibleCount.textContent = String(matches.length);
+    if (list) list.innerHTML = matches.length ? matches.slice(0, 4).map(job =>
+      '<article><div class="company">' + esc((companyName(job)[0] || 'C').toUpperCase()) + '</div>' +
+      '<div class="job-info"><strong>' + esc(job.title) + '</strong><span>' + esc(companyName(job)) +
+      ' · ' + esc(job.location || 'Location not specified') + ' · ' + esc(money(job)) +
+      '</span><small>' + esc((job.required_skills || []).join(' · ') || 'Skills not specified') +
+      '</small></div><button class="apply" data-job-id="' + esc(job.id) +
+      '" onclick="cnSupabaseApply(this.dataset.jobId,this)">Apply</button></article>').join('') :
+      '<p>No currently eligible published jobs found. Complete your profile or check back for new opportunities.</p>';
+    const timeline = document.getElementById('upcomingTimeline');
+    if (timeline) {
+      const events = [];
+      (window.cnUpcomingInterviews || []).forEach(item => events.push({date:item.scheduled_at,label:'Interview',detail:item.round_name}));
+      (window.cnUpcomingAssessments || []).forEach(item => { if(item.due_at) events.push({date:item.due_at,label:'Assessment due',detail:item.title}); });
+      events.sort((a,b)=>new Date(a.date)-new Date(b.date));
+      timeline.innerHTML = events.length ? events.slice(0,4).map(e =>
+        '<div><b>' + esc(new Date(e.date).toLocaleDateString()) + '</b><strong>' + esc(e.label) +
+        '</strong><span>' + esc(e.detail) + '</span></div>').join('') :
+        '<p>No upcoming interviews or assessment deadlines.</p>';
+    }
+    const fields = ['full_name','student_id','branch','graduation_year','cgpa','phone','skills'];
+    const completed = fields.filter(key => {
+      const value = currentProfile[key];
+      return Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined && String(value).trim() !== '';
+    }).length;
+    const pct = Math.round(completed / fields.length * 100);
+    const pctEl = document.getElementById('profileCompletion');
+    const bar = document.getElementById('profileProgress');
+    const hint = document.getElementById('profileHint');
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (bar) bar.style.width = pct + '%';
+    if (hint) hint.textContent = pct === 100 ? 'Profile details complete' : (fields.length - completed) + ' profile details remaining';
+  }
+
+  window.cnRenderProfile = function() {
+    const form = document.getElementById('studentProfileForm');
+    if (!form || !currentProfile) return;
+    ['full_name','student_id','branch','graduation_year','cgpa','phone','resume_url'].forEach(key => {
+      if (form.elements[key]) form.elements[key].value = currentProfile[key] ?? '';
+    });
+    if (form.elements.skills) form.elements.skills.value = (currentProfile.skills || []).join(', ');
+  };
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form).entries());
+    const payload = {
+      full_name: values.full_name.trim(),
+      student_id: values.student_id.trim() || null,
+      branch: values.branch.trim() || null,
+      graduation_year: values.graduation_year ? Number(values.graduation_year) : null,
+      cgpa: values.cgpa ? Number(values.cgpa) : null,
+      phone: values.phone.trim() || null,
+      resume_url: values.resume_url.trim() || null,
+      skills: values.skills.split(',').map(v=>v.trim()).filter(Boolean)
+    };
+    const message = document.getElementById('profileSaveMessage');
+    const button = form.querySelector('button[type="submit"]');
+    if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+    const {data,error} = await client.from('profiles').update(payload).eq('id',currentUser.id).select('*').single();
+    if (button) { button.disabled = false; button.textContent = 'Save profile'; }
+    if (error) { if(message) message.textContent = error.message; return toast(error.message); }
+    currentProfile = data;
+    const name = document.querySelector('.profile strong');
+    if (name) name.textContent = data.full_name;
+    const branch = document.querySelector('.profile small');
+    if (branch) branch.textContent = [data.branch,'Student'].filter(Boolean).join(' · ');
+    const avatar = document.querySelector('.profile .avatar');
+    if (avatar) avatar.textContent = data.full_name.split(/\\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase();
+    if (message) message.textContent = 'Profile saved successfully.';
+    renderOverview();
+    toast('Your student profile has been updated.');
+  }
+
   async function refreshAll() {
     await Promise.all([loadJobs(), loadApplications(), loadAssessments(), loadInterviews(), loadNotifications()]);
   }
@@ -167,6 +266,10 @@
       const ok = await requireStudentSession();
       if (!ok) return;
       await refreshAll();
+      const profileForm = document.getElementById('studentProfileForm');
+      if (profileForm) profileForm.addEventListener('submit', saveProfile);
+      window.cnRenderProfile();
+      renderOverview();
       client.auth.onAuthStateChange((event) => {
         if (event === 'SIGNED_OUT') location.replace('index.html');
       });
