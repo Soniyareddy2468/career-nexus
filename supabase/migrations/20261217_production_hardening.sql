@@ -45,12 +45,6 @@ with check (
   )
 );
 
-drop policy if exists "student starts own assessment" on public.assessments;
-create policy "student starts own assessment" on public.assessments
-for update to authenticated
-using (student_user_id = (select auth.uid()))
-with check (student_user_id = (select auth.uid()));
-
 drop policy if exists "staff schedules interviews" on public.interviews;
 create policy "staff schedules interviews" on public.interviews
 for insert to authenticated
