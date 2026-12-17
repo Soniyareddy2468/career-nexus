@@ -13,10 +13,11 @@
  }
  const table=(heads,rows)=>'<div class="table-wrap"><table class="table"><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="'+heads.length+'">No records found.</td></tr>')+'</tbody></table></div>';
  const header=(title,desc,action)=>'<div class="page"><div class="page-head"><div><div class="eyebrow">'+profile.role.toUpperCase().replace('_',' ')+'</div><h2>'+title+'</h2><span class="muted">'+desc+'</span></div>'+(action||'')+'</div>';
- const ownJobs=()=>profile.role==='recruiter'?jobs.filter(j=>companies.some(c=>c.id===j.company_id&&c.owner_user_id===user.id)):jobs;
+ const ownCompanies=()=>profile.role==='recruiter'?companies.filter(c=>c.owner_user_id===user.id):companies;
+ const ownJobs=()=>profile.role==='recruiter'?jobs.filter(j=>ownCompanies().some(c=>c.id===j.company_id)):jobs;
  function render(){
   const relevant=profile.role==='recruiter'?apps.filter(a=>ownJobs().some(j=>j.id===a.job_id)):apps;
-  const counts=[['Companies',companies.length],['Jobs',jobs.length],['Applications',relevant.length],['Students',students.length]];
+  const counts=[['Companies',ownCompanies().length],['Jobs',ownJobs().length],['Applications',relevant.length],['Students',students.length]];
   let html='';
   if(S.page==='overview')html=header('Overview','Live placement data from Supabase.')+'<div class="cards">'+counts.map(x=>'<div class="card"><small>'+x[0]+'</small><strong>'+x[1]+'</strong><span class="up">Live data</span></div>').join('')+'</div><div class="panel" style="margin-top:18px"><h3>Recent Applications</h3>'+table(['Student','Position','Company','Status'],relevant.slice(0,10).map(a=>'<tr><td>'+esc(a.profiles?.full_name||a.profiles?.email)+'</td><td>'+esc(a.jobs?.title)+'</td><td>'+esc(a.jobs?.companies?.name)+'</td><td>'+esc(status[a.status]||a.status)+'</td></tr>'))+'</div></div>';
   if(S.page==='companies')html=header('Company Management','Review partner companies and verification status.',profile.role==='recruiter'?'<button class="btn primary" onclick="cnCompanyForm()">+ Register Company</button>':'')+'<div class="panel">'+table(['Company','Industry','Verification','Actions'],companies.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.industry)+'</td><td>'+esc(c.verification_status)+'</td><td>'+(profile.role==='admin'?'<button class="btn primary mini" onclick="cnVerify(\''+c.id+'\',\'approved\')">Approve</button> <button class="btn secondary mini" onclick="cnVerify(\''+c.id+'\',\'rejected\')">Reject</button>':'—')+'</td></tr>'))+'</div></div>';
@@ -25,6 +26,7 @@
   if(S.page==='students')html=header('Student Directory','View registered students and their academic profiles.')+'<div class="panel">'+table(['Student','Student ID','Branch','CGPA','Email','Skills'],students.map(s=>'<tr><td><b>'+esc(s.full_name)+'</b></td><td>'+esc(s.student_id||'—')+'</td><td>'+esc(s.branch||'—')+'</td><td>'+esc(s.cgpa??'—')+'</td><td>'+esc(s.email||'—')+'</td><td>'+esc(Array.isArray(s.skills)?s.skills.join(', '):s.skills||'—')+'</td></tr>'))+'</div></div>';
   if(S.page==='analytics')html=header('Placement Analytics','Application pipeline totals.')+'<div class="cards">'+counts.map(x=>'<div class="card"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('')+'</div><div class="panel" style="margin-top:18px">'+table(['Stage','Count'],Object.keys(status).map(k=>'<tr><td>'+status[k]+'</td><td>'+relevant.filter(a=>a.status===k).length+'</td></tr>'))+'</div></div>';
   $('content').innerHTML=html;$('pageTitle').textContent=S.page[0].toUpperCase()+S.page.slice(1);
+  const studentNav=document.querySelector('[data-page="students"]');if(studentNav)studentNav.style.display=profile.role==='recruiter'?'none':'';
   document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===S.page));
   $('roleLabel').textContent=({placement_officer:'Placement Officer Workspace',admin:'Super Admin Control Center',recruiter:'Recruiter Workspace'})[profile.role]||'CareerNexus Workspace';
  }
@@ -61,9 +63,11 @@
  window.cnStatus=async(id,status)=>{if(!status)return;let {error}=await db.from('applications').update({status}).eq('id',id);if(error)return say(error.message);say('Application updated');await refresh()};
  async function refresh(){try{await load();render()}catch(e){say(e.message)}}
  window.showLiveNotifications=async function(){
-  const {data,error}=await db.from('notifications').select('message,is_read,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(15);
+  const {data,error}=await db.from('notifications').select('id,message,is_read,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(15);
   if(error)return say(error.message);
-  const body=(data||[]).map(n=>'<div class="check"><span>'+esc(n.message)+'</span><small>'+new Date(n.created_at).toLocaleString()+'</small></div>').join('')||'<p class="muted">No notifications yet.</p>';
+  const body=(data||[]).map(n=>'<div class="check"><span>'+esc(n.message)+'</span><small>'+new Date(n.created_at).toLocaleString()+(n.is_read?'':' · New')+'</small></div>').join('')||'<p class="muted">No notifications yet.</p>';
+  const unread=(data||[]).filter(n=>!n.is_read).map(n=>n.id);if(unread.length){const upd=await db.from('notifications').update({is_read:true}).in('id',unread).eq('user_id',user.id);if(upd.error)return say(upd.error.message);}
+  const badge=$('liveNotificationCount');if(badge)badge.textContent='0';
   $('modal').innerHTML='<div class="modalbox"><div class="modalbox-head"><h3>Notifications</h3><button class="close" onclick="cnClose()">×</button></div>'+body+'</div>';$('modal').classList.remove('hidden');
  };
  async function init(){
