@@ -1,0 +1,58 @@
+/* CareerNexus Supabase portal: recruiter, placement officer and admin */
+(function(){
+ const db=window.cnSupabase, S={page:'overview'}, $=id=>document.getElementById(id);
+ let user,profile,companies=[],jobs=[],apps=[],students=[];
+ const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const say=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)};
+ const status={applied:'Applied',under_review:'Under review',shortlisted:'Shortlisted',assessment:'Assessment',interview:'Interview',selected:'Selected',rejected:'Rejected',withdrawn:'Withdrawn'};
+ async function load(){
+  let r=await db.from('companies').select('*').order('created_at',{ascending:false});if(r.error)throw r.error;companies=r.data||[];
+  r=await db.from('jobs').select('*,companies(name)').order('created_at',{ascending:false});if(r.error)throw r.error;jobs=r.data||[];
+  r=await db.from('applications').select('id,job_id,student_user_id,status,applied_at,jobs(title,company_id,companies(name)),profiles:profiles!applications_student_user_id_fkey(full_name,email,student_id,branch,cgpa)').order('applied_at',{ascending:false});if(r.error)throw r.error;apps=r.data||[];
+  if(profile.role!=='recruiter'){r=await db.from('profiles').select('id,full_name,email,student_id,branch,cgpa,skills').eq('role','student');if(r.error)throw r.error;students=r.data||[];}
+ }
+ const table=(heads,rows)=>'<div class="table-wrap"><table class="table"><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="'+heads.length+'">No records found.</td></tr>')+'</tbody></table></div>';
+ const header=(title,desc,action)=>'<div class="page"><div class="page-head"><div><div class="eyebrow">'+profile.role.toUpperCase().replace('_',' ')+'</div><h2>'+title+'</h2><span class="muted">'+desc+'</span></div>'+(action||'')+'</div>';
+ const ownJobs=()=>profile.role==='recruiter'?jobs.filter(j=>companies.some(c=>c.id===j.company_id&&c.owner_user_id===user.id)):jobs;
+ function render(){
+  const relevant=profile.role==='recruiter'?apps.filter(a=>ownJobs().some(j=>j.id===a.job_id)):apps;
+  const counts=[['Companies',companies.length],['Jobs',jobs.length],['Applications',relevant.length],['Students',students.length]];
+  let html='';
+  if(S.page==='overview')html=header('Overview','Live placement data from Supabase.')+'<div class="cards">'+counts.map(x=>'<div class="card"><small>'+x[0]+'</small><strong>'+x[1]+'</strong><span class="up">Live data</span></div>').join('')+'</div><div class="panel" style="margin-top:18px"><h3>Recent Applications</h3>'+table(['Student','Position','Company','Status'],relevant.slice(0,10).map(a=>'<tr><td>'+esc(a.profiles?.full_name||a.profiles?.email)+'</td><td>'+esc(a.jobs?.title)+'</td><td>'+esc(a.jobs?.companies?.name)+'</td><td>'+esc(status[a.status]||a.status)+'</td></tr>'))+'</div></div>';
+  if(S.page==='companies')html=header('Companies','Register companies and review verification.',profile.role==='recruiter'?'<button class="btn primary" onclick="cnCompanyForm()">+ Register Company</button>':'')+'<div class="panel">'+table(['Company','Industry','Verification','Actions'],companies.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.industry)+'</td><td>'+esc(c.verification_status)+'</td><td>'+(profile.role==='admin'?'<button class="btn primary mini" onclick="cnVerify(\\''+c.id+'\\',\\'approved\\')">Approve</button> <button class="btn secondary mini" onclick="cnVerify(\\''+c.id+'\\',\\'rejected\\')">Reject</button>':'—')+'</td></tr>'))+'</div></div>';
+  if(S.page==='jobs'||S.page==='drives')html=header('Job Posts','Create and manage published opportunities.',profile.role==='recruiter'?'<button class="btn primary" onclick="cnJobForm()">+ Post Job</button>':'')+'<div class="panel">'+table(['Role','Company','Location','Status','Deadline','Action'],jobs.map(j=>'<tr><td>'+esc(j.title)+'</td><td>'+esc(j.companies?.name)+'</td><td>'+esc(j.location)+'</td><td>'+esc(j.status)+'</td><td>'+esc(j.application_deadline)+'</td><td>'+(profile.role==='recruiter'&&companies.some(c=>c.id===j.company_id&&c.owner_user_id===user.id)?'<button class="btn secondary mini" onclick="cnJobStatus(\\''+j.id+'\\',\\''+(j.status==='published'?'closed':'published')+'\\')">'+(j.status==='published'?'Close':'Publish')+'</button>':'—')+'</td></tr>'))+'</div></div>';
+  if(S.page==='applicants')html=header('Applicants','Review applications and update candidate status.')+'<div class="panel">'+table(['Student','Branch','CGPA','Position','Status','Update'],relevant.map(a=>'<tr><td>'+esc(a.profiles?.full_name||a.profiles?.email)+'</td><td>'+esc(a.profiles?.branch)+'</td><td>'+esc(a.profiles?.cgpa)+'</td><td>'+esc(a.jobs?.title)+'</td><td>'+esc(status[a.status]||a.status)+'</td><td><select onchange="cnStatus(\\''+a.id+'\\',this.value)"><option value="">Select</option>'+Object.keys(status).filter(k=>k!=='withdrawn').map(k=>'<option value="'+k+'">'+status[k]+'</option>').join('')+'</select></td></tr>'))+'</div></div>';
+  if(S.page==='analytics')html=header('Analytics','Application pipeline totals.')+'<div class="cards">'+counts.map(x=>'<div class="card"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('')+'</div><div class="panel" style="margin-top:18px">'+table(['Stage','Count'],Object.keys(status).map(k=>'<tr><td>'+status[k]+'</td><td>'+relevant.filter(a=>a.status===k).length+'</td></tr>'))+'</div></div>';
+  $('content').innerHTML=html;$('pageTitle').textContent=S.page[0].toUpperCase()+S.page.slice(1);
+  document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===S.page));
+ }
+ window.cnCompanyForm=function(){
+  $('modal').innerHTML='<div class="modalbox"><h3>Register Company</h3><form class="form" id="companyForm"><label>Company name<input name="name" required></label><label>Industry<input name="industry"></label><label class="full">Website<input name="website" type="url"></label><label class="full">Description<textarea name="description"></textarea></label><button class="btn primary full">Submit for approval</button></form><button class="close" onclick="cnClose()">×</button></div>';$('modal').classList.remove('hidden');
+  $('companyForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target);let {error}=await db.from('companies').insert({owner_user_id:user.id,name:f.get('name'),industry:f.get('industry'),website:f.get('website'),description:f.get('description')});if(error)return say(error.message);cnClose();say('Company submitted');await refresh()};
+ };
+ window.cnJobForm=function(){
+  let approved=companies.filter(c=>c.owner_user_id===user.id&&c.verification_status==='approved');if(!approved.length)return say('Your company must be approved before posting jobs.');
+  $('modal').innerHTML='<div class="modalbox"><h3>Post a Job</h3><form class="form" id="jobForm"><label class="full">Company<select name="company_id">'+approved.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('')+'</select></label><label>Job title<input name="title" required></label><label>Location<input name="location" value="Bengaluru"></label><label>Type<select name="employment_type"><option>Full-time</option><option>Internship</option><option>Part-time</option></select></label><label>Minimum salary INR/year<input name="salary_min" type="number"></label><label>Maximum salary INR/year<input name="salary_max" type="number"></label><label>Minimum CGPA<input name="min_cgpa" type="number" step=".1"></label><label>Max backlogs<input name="max_backlogs" type="number" value="0"></label><label>Graduation year<input name="graduation_year" type="number"></label><label>Deadline<input name="application_deadline" type="date"></label><label class="full">Required skills, comma separated<input name="required_skills"></label><label class="full">Description<textarea name="description"></textarea></label><button class="btn primary full">Publish job</button></form><button class="close" onclick="cnClose()">×</button></div>';$('modal').classList.remove('hidden');
+  $('jobForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),v=Object.fromEntries(f.entries());['salary_min','salary_max','min_cgpa','max_backlogs','graduation_year'].forEach(k=>v[k]=v[k]?Number(v[k]):null);v.required_skills=(v.required_skills||'').split(',').map(x=>x.trim()).filter(Boolean);v.status='published';Object.keys(v).forEach(k=>{if(v[k]==='')v[k]=null});let {error}=await db.from('jobs').insert(v);if(error)return say(error.message);cnClose();say('Job published');await refresh()};
+ };
+ window.cnClose=()=> $('modal').classList.add('hidden');
+ window.cnVerify=async(id,status)=>{let {error}=await db.from('companies').update({verification_status:status}).eq('id',id);if(error)return say(error.message);say('Company '+status);await refresh()};
+ window.cnJobStatus=async(id,status)=>{let {error}=await db.from('jobs').update({status}).eq('id',id);if(error)return say(error.message);await refresh()};
+ window.cnStatus=async(id,status)=>{if(!status)return;let {error}=await db.from('applications').update({status}).eq('id',id);if(error)return say(error.message);say('Application updated');await refresh()};
+ async function refresh(){try{await load();render()}catch(e){say(e.message)}}
+ async function init(){
+  if(!db)throw Error('Supabase client did not load.');
+  let s=await db.auth.getSession();if(!s.data.session){location.replace('index.html');return}user=s.data.session.user;
+  let p=await db.from('profiles').select('*').eq('id',user.id).single();if(p.error)throw p.error;profile=p.data;
+  if(!['recruiter','placement_officer','admin'].includes(profile.role)){location.replace('dashboard.html');return}
+  $('userName').textContent=profile.full_name||user.email;$('userAvatar').textContent=(profile.full_name||user.email).slice(0,2).toUpperCase();
+  document.querySelector('.role-tabs').innerHTML='<span class="muted">'+profile.role.replace('_',' ')+'</span>';
+  await load();
+  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{S.page=b.dataset.page;render()});
+  document.querySelector('.head-actions').insertAdjacentHTML('beforeend','<button class="btn secondary" id="cnLogout">Sign out</button>');
+  $('cnLogout').onclick=async()=>{await db.auth.signOut();location.replace('index.html')};
+  render();
+  db.auth.onAuthStateChange(e=>{if(e==='SIGNED_OUT')location.replace('index.html')});
+ }
+ init().catch(e=>{console.error(e);say(e.message||'Portal error')});
+})();
