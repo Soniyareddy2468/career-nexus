@@ -4,69 +4,73 @@ CareerNexus uses GitHub Pages for the frontend and Supabase Auth, Postgres and R
 
 ## 1. Database setup
 
-1. Open the Supabase project SQL Editor.
-2. Run the complete `supabase/schema.sql` file once.
-3. Then run the complete `supabase/portal_permissions.sql` file. This second migration adds recruiter applicant visibility, administrator company approval permissions and automatic student notifications.
-4. Keep Row Level Security enabled on all public tables.
+Run these files in the Supabase SQL Editor in this order:
 
-## 2. Authentication
+1. `supabase/schema.sql` — creates the database tables, signup trigger and base Row Level Security policies. Run once.
+2. `supabase/portal_permissions.sql` — adds recruiter applicant visibility, staff permissions and notifications. Safe to rerun.
+3. `supabase/migrations/20261217_production_hardening.sql` — adds missing staff permissions, job/application management permissions and automatic notifications for new applications. Safe to rerun.
 
-1. In Authentication → Providers → Email, enable Email sign-in.
-2. Configure the Site URL and redirect URLs to include the deployed CareerNexus GitHub Pages URL.
-3. Supabase's built-in email sender has strict rate limits. For real student signups, configure a custom SMTP provider in Supabase Authentication settings.
-4. Do not repeatedly retry signup after an email rate-limit error.
+Do not disable Row Level Security on public tables.
+
+## 2. Authentication and email limits
+
+1. In Supabase **Authentication → Providers → Email**, enable Email sign-in.
+2. In **Authentication → URL Configuration**, set the Site URL to `https://soniyareddy2468.github.io/career-nexus/` and add that URL (and the password-reset redirect URL) to the allowed redirect URLs.
+3. The default Supabase email sender has strict rate limits. Configure a custom SMTP provider under **Authentication → SMTP Settings** before inviting many students or using password reset.
+4. If the email limit has already been reached, stop retrying signups. Wait for the limit to reset or configure SMTP.
 
 ## 3. First administrator and staff roles
 
-New signups are always assigned the `student` role. Do not add a role selector to public signup.
-
-After the intended staff member has signed up and their identity has been verified, assign the role in Supabase SQL Editor. Example:
+Public signup intentionally creates student accounts only. After the intended staff member has signed up and their identity has been verified, assign their role in Supabase SQL Editor:
 
 ```sql
-update public.profiles
-set role = 'admin'
+update public.profiles set role = 'admin'
 where email = 'verified-admin@example.com';
 
--- Other trusted roles:
--- update public.profiles set role = 'placement_officer' where email = 'verified-officer@example.com';
--- update public.profiles set role = 'recruiter' where email = 'verified-recruiter@example.com';
+update public.profiles set role = 'placement_officer'
+where email = 'verified-officer@example.com';
+
+update public.profiles set role = 'recruiter'
+where email = 'verified-recruiter@example.com';
 ```
 
-Replace the example email with the verified account email. Run role assignments only from the trusted Supabase SQL Editor; public users cannot promote themselves.
+Replace the example emails with real, verified account emails. Run role assignments only from the trusted Supabase SQL Editor. Never expose a service-role key in browser code.
 
 ## 4. Recruiter onboarding
 
-1. Assign the verified user the `recruiter` role.
+1. Assign the verified account the `recruiter` role.
 2. The recruiter signs in and registers their company.
-3. A Super Admin reviews and approves the company.
-4. After approval, the recruiter can publish jobs.
+3. A Super Admin reviews and approves/rejects the pending company.
+4. After approval, the recruiter can publish jobs and internships.
 5. Students can browse published jobs and apply once per job.
 6. Recruiters can review applicants for their own company jobs and update application statuses.
-7. Status changes, assessment assignments and interview scheduling create student notifications when those database actions are performed.
+7. Assessment assignment, interview scheduling, new applications and application status changes create in-app notifications.
 
-## 5. Deployment
+## 5. Deploy
 
-The frontend is deployed through GitHub Pages from the repository's configured Pages branch/folder. Changes committed to the default branch are published by GitHub Pages after its deployment finishes.
+The frontend is hosted on GitHub Pages. Commits to the configured Pages branch publish after the Pages deployment finishes.
 
 - Website: https://soniyareddy2468.github.io/career-nexus/
 - Repository: https://github.com/Soniyareddy2468/career-nexus
 
 ## 6. Verification checklist
 
-Test using separate student, recruiter, placement-officer and admin accounts:
+Use separate test accounts for student, recruiter, placement officer and admin:
 
-- Student signup creates a profile with role `student`.
-- Student sign-in opens the student dashboard.
-- Recruiter sign-in opens the recruiter portal.
-- Placement officer and admin sign-in open the same portal with permissions determined by their database role.
-- Recruiter company registration creates a pending company.
-- Admin can approve/reject pending companies.
+- Student signup creates a `student` profile.
+- Student login opens the student dashboard.
+- Recruiter login opens the recruiter portal.
+- Placement officer/admin login opens the staff portal with permissions based on the database role.
+- Recruiter can register a company; it starts as pending.
+- Admin can see and approve/reject pending companies.
 - Recruiter can publish jobs only for an approved company.
-- Student can apply once to a published job.
-- Recruiter can view applicants only for their own jobs.
-- Placement staff can review placement records.
-- Student application status changes generate notifications.
+- Student can apply to a published job only once.
+- Recruiter can see applicants for its own company jobs, not other companies.
+- Placement staff can view student records and review applications.
+- New applications, status changes, assessments and interviews generate notifications.
 
-## Important
+## Important limitations
 
-The source code and SQL migrations are committed, but this project has not been authenticated and end-to-end tested against your live Supabase account from this chat. You must run the second SQL migration, configure email delivery, and test with the separate role accounts before using real student data. Never add a Supabase service-role key or database password to frontend files.
+The NexusAI chatbot currently uses rule-based demo responses; it is not connected to a hosted AI model. The resume builder and skill-gap views are frontend tools, not an external ATS scoring service. Demo statistics on the landing page are illustrative and should not be represented as verified college placement results.
+
+The project files are updated in GitHub, but a live end-to-end test against your Supabase account still requires you to run the SQL migrations, configure email delivery and test with the four account roles.
