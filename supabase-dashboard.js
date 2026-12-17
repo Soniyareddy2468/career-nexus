@@ -154,12 +154,20 @@
     const unread = (data || []).filter(n => !n.is_read).length;
     const count = document.getElementById('notificationCount');
     if (count) count.textContent = unread;
-    window.showNotifications = function() {
+    window.showNotifications = async function() {
       const panel = document.getElementById('notificationPanel');
       if (!panel) return;
-      panel.innerHTML = '<div class="notif-head"><b>Notifications</b><button onclick="document.getElementById(\'notificationPanel\').classList.add(\'hidden\')">×</button></div>' +
-        ((data || []).map(n => '<div class="notif"><span>' + esc(n.message) + '</span></div>').join('') || '<div class="notif">No notifications.</div>');
+      panel.innerHTML = '<div class="notif-head"><b>Notifications</b><button onclick="document.getElementById(\\'notificationPanel\\').classList.add(\\'hidden\\')">×</button></div>' +
+        ((data || []).map(n => '<div class="notif"><span>' + esc(n.message) + '</span><small>' + esc(new Date(n.created_at).toLocaleString()) + '</small></div>').join('') || '<div class="notif">No notifications.</div>');
       panel.classList.remove('hidden');
+      const unreadIds = (data || []).filter(n => !n.is_read).map(n => n.id);
+      if (unreadIds.length) {
+        const {error: updateError} = await client.from('notifications').update({is_read:true}).in('id',unreadIds).eq('user_id',currentUser.id);
+        if (updateError) { console.error('Could not mark notifications read:',updateError); return; }
+        const count = document.getElementById('notificationCount');
+        if (count) count.textContent = '0';
+        data.forEach(n => { n.is_read = true; });
+      }
     };
   }
 
