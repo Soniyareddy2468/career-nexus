@@ -4,21 +4,21 @@
 
 CareerNexus is a modern college placement management platform concept designed to connect students, recruiters and placement teams through one workflow.
 
-## Current build
+## Implemented application modules
 
-- Professional responsive landing page
-- Student, Recruiter and Placement Officer entry points
-- Placement analytics preview
-- AI/NexusAI feature presentation
-- Real-world placement workflow
-- Responsive desktop/tablet/mobile design
-- Demo login interaction
+- Responsive landing page and Supabase email/password authentication
+- Student dashboard backed by Supabase profiles, published jobs, applications, assessments, interviews and notifications
+- Recruiter workspace for company registration, job publishing, applicant review, CSV export, assessment assignment and interview scheduling
+- Placement Officer and Super Admin workspace with student directory, placement views and role-specific company access
+- Role-based access enforced through Supabase Row Level Security policies
+- Responsive desktop/tablet/mobile layouts
+- Password reset flow and student-only public signup
 
-## Database foundation
+## Database and deployment status
 
-A Supabase PostgreSQL schema with row-level security is available in `supabase/schema.sql`. Follow [Supabase setup instructions](supabase/SETUP.md) before connecting real user accounts.
+The Supabase schema and additional portal permissions migration are in `supabase/`. The initial schema alone is not enough for every portal feature: run `supabase/portal_permissions.sql` as well. Follow [Supabase setup instructions](supabase/SETUP.md) and complete the verification checklist before using real student records.
 
-**Important:** The current login, recruiter portal, and student dashboard still contain demo/local-browser behavior. The database schema is a foundation, not a completed production integration. Do not use the demo build for real student records.
+**External setup still required:** configure a custom SMTP provider in Supabase to avoid the built-in email sender's strict signup/reset limits; set the correct GitHub Pages URL in Supabase Auth redirect settings; create and assign verified staff roles from the Supabase SQL Editor. This repository does not contain a service-role key or SMTP credentials. NexusAI career guidance currently uses a rule-based demo response and is not connected to a hosted LLM.
 
 ## Planned full-stack modules
 
