@@ -7,7 +7,7 @@ let authMode = 'signin';
 function clearLoginFields() {
   const email = document.getElementById('email');
   const password = document.getElementById('password');
-  if (email) email.value = '';
+  if (email) email.value = authMode === 'signin' ? 'soniyareddy632@gmail.com' : '';
   if (password) password.value = '';
 }
 
