@@ -251,7 +251,7 @@
     const branch = document.querySelector('.profile small');
     if (branch) branch.textContent = [data.branch,'Student'].filter(Boolean).join(' · ');
     const avatar = document.querySelector('.profile .avatar');
-    if (avatar) avatar.textContent = data.full_name.split(/\\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase();
+    if (avatar) avatar.textContent = data.full_name.split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase();
     if (message) message.textContent = 'Profile saved successfully.';
     renderOverview();
     toast('Your student profile has been updated.');
