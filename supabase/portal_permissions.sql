@@ -116,3 +116,14 @@ drop trigger if exists interview_notification on public.interviews;
 create trigger interview_notification
 after insert on public.interviews
 for each row execute procedure public.notify_interview_scheduled();
+
+-- Allow trusted placement staff to assign assessments and schedule interviews too.
+drop policy if exists "placement staff assigns assessments" on public.assessments;
+create policy "placement staff assigns assessments" on public.assessments
+for insert to authenticated
+with check (public.current_user_role() in ('placement_officer','admin'));
+
+drop policy if exists "placement staff schedules interviews" on public.interviews;
+create policy "placement staff schedules interviews" on public.interviews
+for insert to authenticated
+with check (public.current_user_role() in ('placement_officer','admin'));
