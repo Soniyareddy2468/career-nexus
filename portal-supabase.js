@@ -21,7 +21,7 @@
   if(S.page==='overview')html=header('Overview','Live placement data from Supabase.')+'<div class="cards">'+counts.map(x=>'<div class="card"><small>'+x[0]+'</small><strong>'+x[1]+'</strong><span class="up">Live data</span></div>').join('')+'</div><div class="panel" style="margin-top:18px"><h3>Recent Applications</h3>'+table(['Student','Position','Company','Status'],relevant.slice(0,10).map(a=>'<tr><td>'+esc(a.profiles?.full_name||a.profiles?.email)+'</td><td>'+esc(a.jobs?.title)+'</td><td>'+esc(a.jobs?.companies?.name)+'</td><td>'+esc(status[a.status]||a.status)+'</td></tr>'))+'</div></div>';
   if(S.page==='companies')html=header('Companies','Register companies and review verification.',profile.role==='recruiter'?'<button class="btn primary" onclick="cnCompanyForm()">+ Register Company</button>':'')+'<div class="panel">'+table(['Company','Industry','Verification','Actions'],companies.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.industry)+'</td><td>'+esc(c.verification_status)+'</td><td>'+(profile.role==='admin'?'<button class="btn primary mini" onclick="cnVerify(\\''+c.id+'\\',\\'approved\\')">Approve</button> <button class="btn secondary mini" onclick="cnVerify(\\''+c.id+'\\',\\'rejected\\')">Reject</button>':'—')+'</td></tr>'))+'</div></div>';
   if(S.page==='jobs'||S.page==='drives')html=header('Job Posts','Create and manage published opportunities.',profile.role==='recruiter'?'<button class="btn primary" onclick="cnJobForm()">+ Post Job</button>':'')+'<div class="panel">'+table(['Role','Company','Location','Status','Deadline','Action'],jobs.map(j=>'<tr><td>'+esc(j.title)+'</td><td>'+esc(j.companies?.name)+'</td><td>'+esc(j.location)+'</td><td>'+esc(j.status)+'</td><td>'+esc(j.application_deadline)+'</td><td>'+(profile.role==='recruiter'&&companies.some(c=>c.id===j.company_id&&c.owner_user_id===user.id)?'<button class="btn secondary mini" onclick="cnJobStatus(\\''+j.id+'\\',\\''+(j.status==='published'?'closed':'published')+'\\')">'+(j.status==='published'?'Close':'Publish')+'</button>':'—')+'</td></tr>'))+'</div></div>';
-  if(S.page==='applicants')html=header('Applicants','Review applications and update candidate status.')+'<div class="panel">'+table(['Student','Branch','CGPA','Position','Status','Update'],relevant.map(a=>'<tr><td>'+esc(a.profiles?.full_name||a.profiles?.email)+'</td><td>'+esc(a.profiles?.branch)+'</td><td>'+esc(a.profiles?.cgpa)+'</td><td>'+esc(a.jobs?.title)+'</td><td>'+esc(status[a.status]||a.status)+'</td><td><select onchange="cnStatus(\\''+a.id+'\\',this.value)"><option value="">Select</option>'+Object.keys(status).filter(k=>k!=='withdrawn').map(k=>'<option value="'+k+'">'+status[k]+'</option>').join('')+'</select></td></tr>'))+'</div></div>';
+  if(S.page==='applicants')html=header('Applicants','Review applications and update candidate status.')+'<div class="panel">'+table(['Student','Branch','CGPA','Position','Status','Update'],relevant.map(a=>'<tr><td>'+esc(a.profiles?.full_name||a.profiles?.email)+'</td><td>'+esc(a.profiles?.branch)+'</td><td>'+esc(a.profiles?.cgpa)+'</td><td>'+esc(a.jobs?.title)+'</td><td>'+esc(status[a.status]||a.status)+'</td><td><select onchange="cnStatus(\\''+a.id+'\\',this.value)"><option value="">Select</option>'+Object.keys(status).filter(k=>k!=='withdrawn').map(k=>'<option value="'+k+'">'+status[k]+'</option>').join('')+'</select><button class="btn secondary mini" onclick="cnAssignAssessment(\\''+a.id+'\\')">Assessment</button><button class="btn secondary mini" onclick="cnScheduleInterview(\\''+a.id+'\\')">Interview</button></td></tr>'))+'</div></div>';
   if(S.page==='analytics')html=header('Analytics','Application pipeline totals.')+'<div class="cards">'+counts.map(x=>'<div class="card"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('')+'</div><div class="panel" style="margin-top:18px">'+table(['Stage','Count'],Object.keys(status).map(k=>'<tr><td>'+status[k]+'</td><td>'+relevant.filter(a=>a.status===k).length+'</td></tr>'))+'</div></div>';
   $('content').innerHTML=html;$('pageTitle').textContent=S.page[0].toUpperCase()+S.page.slice(1);
   document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===S.page));
@@ -38,6 +38,23 @@
  window.cnClose=()=> $('modal').classList.add('hidden');
  window.cnVerify=async(id,status)=>{let {error}=await db.from('companies').update({verification_status:status}).eq('id',id);if(error)return say(error.message);say('Company '+status);await refresh()};
  window.cnJobStatus=async(id,status)=>{let {error}=await db.from('jobs').update({status}).eq('id',id);if(error)return say(error.message);await refresh()};
+ window.cnAssignAssessment=async(id)=>{
+  const a=apps.find(x=>x.id===id);if(!a)return;
+  const title=prompt('Assessment title:','Technical Assessment');if(!title)return;
+  const instructions=prompt('Instructions (optional):','Complete the assessment and submit your result.');
+  const due=prompt('Due date and time (optional, YYYY-MM-DDTHH:MM):','');
+  const {error}=await db.from('assessments').insert({job_id:a.job_id,student_user_id:a.student_user_id,title,instructions:instructions||null,due_at:due?new Date(due).toISOString():null});
+  if(error)return say(error.message);say('Assessment assigned; student notified.');
+ };
+ window.cnScheduleInterview=async(id)=>{
+  const round=prompt('Interview round:','Technical Round');if(!round)return;
+  const date=prompt('Date (YYYY-MM-DD):','2026-12-22');if(!date)return;
+  const time=prompt('Time (24-hour HH:MM):','10:00');if(!time)return;
+  const mode=prompt('Type online or in_person:','online')||'online';
+  const meeting=prompt('Meeting URL (optional):','');
+  const {error}=await db.from('interviews').insert({application_id:id,round_name:round,scheduled_at:new Date(date+'T'+time+':00').toISOString(),mode:mode==='in_person'?'in_person':'online',meeting_url:meeting||null});
+  if(error)return say(error.message);say('Interview scheduled; student notified.');
+ };
  window.cnStatus=async(id,status)=>{if(!status)return;let {error}=await db.from('applications').update({status}).eq('id',id);if(error)return say(error.message);say('Application updated');await refresh()};
  async function refresh(){try{await load();render()}catch(e){say(e.message)}}
  window.showLiveNotifications=async function(){
