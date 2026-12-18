@@ -100,7 +100,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 revoke execute on function public.record_application_event() from public, anon, authenticated;
 
 drop trigger if exists application_event_insert on public.applications;
@@ -171,7 +171,7 @@ begin
   where id = new.assessment_id and student_user_id = new.student_user_id;
   return new;
 end;
-$;
+$$;
 revoke execute on function public.mark_assessment_submitted() from public, anon, authenticated;
 
 drop trigger if exists mark_assessment_submitted_trigger on public.assessment_submissions;
@@ -196,7 +196,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 revoke execute on function public.guard_job_publication() from public, anon, authenticated;
 
 drop trigger if exists guard_job_publication_trigger on public.jobs;
