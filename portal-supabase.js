@@ -52,7 +52,8 @@
  };
  window.cnScheduleInterview=async(id)=>{
   const round=prompt('Interview round:','Technical Round');if(!round)return;
-  const defaultDate=new Date(Date.now()+86400000).toISOString().slice(0,10);\n  const date=prompt('Date (YYYY-MM-DD):',defaultDate);if(!date)return;
+  const defaultDate=new Date(Date.now()+86400000).toISOString().slice(0,10);
+  const date=prompt('Date (YYYY-MM-DD):',defaultDate);if(!date)return;
   const time=prompt('Time (24-hour HH:MM):','10:00');if(!time)return;
   const scheduledAt=new Date(date+'T'+time+':00');
   if(Number.isNaN(scheduledAt.getTime())||scheduledAt.getTime()<=Date.now())return say('Choose a valid future interview date and time.');
