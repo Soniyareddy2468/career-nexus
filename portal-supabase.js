@@ -52,7 +52,7 @@
  };
  window.cnScheduleInterview=async(id)=>{
   const round=prompt('Interview round:','Technical Round');if(!round)return;
-  const date=prompt('Date (YYYY-MM-DD):','2026-12-22');if(!date)return;
+  const defaultDate=new Date(Date.now()+86400000).toISOString().slice(0,10);\n  const date=prompt('Date (YYYY-MM-DD):',defaultDate);if(!date)return;
   const time=prompt('Time (24-hour HH:MM):','10:00');if(!time)return;
   const mode=prompt('Type online or in_person:','online')||'online';
   const meeting=prompt('Meeting URL (optional):','');
