@@ -43,7 +43,7 @@
 
   async function loadJobs() {
     const { data, error } = await client.from('jobs')
-      .select('id,title,description,location,employment_type,salary_min,salary_max,required_skills,eligible_branches,min_cgpa,max_backlogs,graduation_year,application_deadline,companies(name)')
+      .select('id,title,description,location,employment_type,salary_min,salary_max,required_skills,eligible_branches,min_cgpa,max_backlogs,graduation_year,max_backlogs,application_deadline,companies(name)')
       .eq('status', 'published').order('created_at', { ascending: false });
     if (error) throw error;
     jobsCache = data || [];
@@ -182,6 +182,10 @@
           Number(currentProfile.cgpa) < Number(job.min_cgpa)) return false;
       if (job.graduation_year != null && currentProfile.graduation_year != null &&
           Number(currentProfile.graduation_year) !== Number(job.graduation_year)) return false;
+      if (job.max_backlogs != null) {
+        if (currentProfile.active_backlogs == null) return false;
+        if (Number(currentProfile.active_backlogs) > Number(job.max_backlogs)) return false;
+      }
       return true;
     });
   }
@@ -210,7 +214,7 @@
         '</strong><span>' + esc(e.detail) + '</span></div>').join('') :
         '<p>No upcoming interviews or assessment deadlines.</p>';
     }
-    const fields = ['full_name','student_id','branch','graduation_year','cgpa','phone','skills'];
+    const fields = ['full_name','student_id','branch','graduation_year','cgpa','active_backlogs','phone','skills'];
     const completed = fields.filter(key => {
       const value = currentProfile[key];
       return Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined && String(value).trim() !== '';
@@ -222,12 +226,17 @@
     if (pctEl) pctEl.textContent = pct + '%';
     if (bar) bar.style.width = pct + '%';
     if (hint) hint.textContent = pct === 100 ? 'Profile details complete' : (fields.length - completed) + ' profile details remaining';
+    const skillSummary = document.getElementById('overviewSkillSummary');
+    if (skillSummary) {
+      const listed = currentProfile.skills || [];
+      skillSummary.innerHTML = '<div><h2>Profile skill snapshot</h2><p>' + esc(listed.length ? listed.slice(0,8).join(' · ') : 'Add your technical and professional skills in My Profile.') + '</p><small>Skill comparisons are guidance, not a hiring guarantee.</small></div><button class="btn" onclick="switchView(\'skills\')">Review skill gaps</button>';
+    }
   }
 
   window.cnRenderProfile = function() {
     const form = document.getElementById('studentProfileForm');
     if (!form || !currentProfile) return;
-    ['full_name','student_id','branch','graduation_year','cgpa','phone','resume_url'].forEach(key => {
+    ['full_name','student_id','branch','graduation_year','cgpa','active_backlogs','phone','resume_url'].forEach(key => {
       if (form.elements[key]) form.elements[key].value = currentProfile[key] ?? '';
     });
     if (form.elements.skills) form.elements.skills.value = (currentProfile.skills || []).join(', ');
@@ -243,6 +252,7 @@
       branch: values.branch.trim() || null,
       graduation_year: values.graduation_year ? Number(values.graduation_year) : null,
       cgpa: values.cgpa ? Number(values.cgpa) : null,
+      active_backlogs: values.active_backlogs === '' ? null : Number(values.active_backlogs),
       phone: values.phone.trim() || null,
       resume_url: values.resume_url.trim() || null,
       skills: values.skills.split(',').map(v=>v.trim()).filter(Boolean)
