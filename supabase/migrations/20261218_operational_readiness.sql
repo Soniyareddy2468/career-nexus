@@ -184,7 +184,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.status = 'published' and not exists (
     select 1 from public.companies c
@@ -194,14 +194,14 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists guard_job_publication_trigger on public.jobs;
 create trigger guard_job_publication_trigger
 before insert or update of status, company_id on public.jobs
 for each row execute function public.guard_job_publication();
 
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_constraint
@@ -231,7 +231,7 @@ begin
         and (salary_min is null or salary_max is null or salary_min <= salary_max)
       );
   end if;
-end $;
+end $$;
 
 revoke all on table public.assessment_submissions from anon;
 grant select, insert on table public.assessment_submissions to authenticated;
