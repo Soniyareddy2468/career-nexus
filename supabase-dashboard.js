@@ -43,7 +43,7 @@
 
   async function loadJobs() {
     const { data, error } = await client.from('jobs')
-      .select('id,title,description,location,employment_type,salary_min,salary_max,required_skills,eligible_branches,min_cgpa,max_backlogs,graduation_year,max_backlogs,application_deadline,companies(name)')
+      .select('id,title,description,location,employment_type,salary_min,salary_max,required_skills,eligible_branches,min_cgpa,max_backlogs,graduation_year,application_deadline,companies(name)')
       .eq('status', 'published').order('created_at', { ascending: false });
     if (error) throw error;
     jobsCache = data || [];
