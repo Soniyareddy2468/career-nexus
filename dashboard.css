@@ -7,3 +7,8 @@
 .profile-form .full{grid-column:1/-1}
 .profile-form button:disabled{opacity:.65;cursor:wait}
 @media(max-width:700px){.profile-form{grid-template-columns:1fr}.profile-form .full{grid-column:auto}}
+
+.assessment-submit{display:grid;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid #edf0f4}
+.assessment-submit label{display:grid;gap:6px;font-size:12px;font-weight:600;color:#344054}
+.assessment-submit input,.assessment-submit textarea{width:100%;padding:10px 12px;border:1px solid #dce2ea;border-radius:8px;font:13px Inter,Arial,sans-serif}
+.assessment-submit button:disabled{opacity:.6;cursor:wait}
