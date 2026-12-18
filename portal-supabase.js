@@ -54,9 +54,13 @@
   const round=prompt('Interview round:','Technical Round');if(!round)return;
   const defaultDate=new Date(Date.now()+86400000).toISOString().slice(0,10);\n  const date=prompt('Date (YYYY-MM-DD):',defaultDate);if(!date)return;
   const time=prompt('Time (24-hour HH:MM):','10:00');if(!time)return;
+  const scheduledAt=new Date(date+'T'+time+':00');
+  if(Number.isNaN(scheduledAt.getTime())||scheduledAt.getTime()<=Date.now())return say('Choose a valid future interview date and time.');
   const mode=prompt('Type online or in_person:','online')||'online';
+  if(!['online','in_person'].includes(mode))return say('Choose online or in_person.');
   const meeting=prompt('Meeting URL (optional):','');
-  const {error}=await db.from('interviews').insert({application_id:id,round_name:round,scheduled_at:new Date(date+'T'+time+':00').toISOString(),mode:mode==='in_person'?'in_person':'online',meeting_url:meeting||null});
+  if(meeting){try{const u=new URL(meeting);if(!['https:','http:'].includes(u.protocol))throw new Error();}catch{return say('Enter a valid meeting URL.');}}
+  const {error}=await db.from('interviews').insert({application_id:id,round_name:round,scheduled_at:scheduledAt.toISOString(),mode,meeting_url:meeting||null});
   if(error)return say(error.message);say('Interview scheduled; student notified.');
  };
  window.cnExportApplicants=function(){const rows=[['Student','Email','Student ID','Branch','CGPA','Position','Company','Status'],...apps.map(a=>[a.profiles?.full_name||'',a.profiles?.email||'',a.profiles?.student_id||'',a.profiles?.branch||'',a.profiles?.cgpa??'',a.jobs?.title||'',a.jobs?.companies?.name||'',status[a.status]||a.status])];const csv=rows.map(row=>row.map(v=>'\"'+String(v??'').replace(/\"/g,'\"\"')+'\"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='careernexus-applicants.csv';a.click();URL.revokeObjectURL(url)};
