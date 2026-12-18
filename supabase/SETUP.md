@@ -8,7 +8,8 @@ Run these files in the Supabase SQL Editor in this order:
 
 1. `supabase/schema.sql` — creates the database tables, signup trigger and base Row Level Security policies. Run once.
 2. `supabase/portal_permissions.sql` — adds recruiter applicant visibility, staff permissions and notifications. Safe to rerun.
-3. `supabase/migrations/20261217_production_hardening.sql` — adds missing staff permissions and automatic notifications. Safe to rerun.\n4. `supabase/migrations/20261218_operational_readiness.sql` — adds active-backlog eligibility, application audit history, secure assessment submissions and approved-company publishing checks. Safe to rerun.
+3. `supabase/migrations/20261217_production_hardening.sql` — adds missing staff permissions and automatic notifications. Safe to rerun.
+4. `supabase/migrations/20261218_operational_readiness.sql` — adds active-backlog eligibility, application audit history, secure assessment submissions and approved-company publishing checks. Safe to rerun.
 
 Do not disable Row Level Security on public tables.
 
