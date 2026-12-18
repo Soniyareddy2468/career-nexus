@@ -8,7 +8,7 @@ Run these files in the Supabase SQL Editor in this order:
 
 1. `supabase/schema.sql` — creates the database tables, signup trigger and base Row Level Security policies. Run once.
 2. `supabase/portal_permissions.sql` — adds recruiter applicant visibility, staff permissions and notifications. Safe to rerun.
-3. `supabase/migrations/20261217_production_hardening.sql` — adds missing staff permissions, job/application management permissions and automatic notifications for new applications. Safe to rerun.
+3. `supabase/migrations/20261217_production_hardening.sql` — adds missing staff permissions and automatic notifications. Safe to rerun.\n4. `supabase/migrations/20261218_operational_readiness.sql` — adds active-backlog eligibility, application audit history, secure assessment submissions and approved-company publishing checks. Safe to rerun.
 
 Do not disable Row Level Security on public tables.
 
@@ -71,6 +71,6 @@ Use separate test accounts for student, recruiter, placement officer and admin:
 
 ## Important limitations
 
-The NexusAI chatbot currently uses rule-based demo responses; it is not connected to a hosted AI model. The resume builder and skill-gap views are frontend tools, not an external ATS scoring service. Demo statistics on the landing page are illustrative and should not be represented as verified college placement results.
+NexusAI currently provides guided, rule-based career assistance; it is not a hosted generative AI service. Resume generation is a browser-based document utility and the skill-gap analyzer compares profile skills against transparent role checklists; neither is an accredited ATS score or hiring prediction. The landing page does not publish fabricated placement statistics.
 
 The project files are updated in GitHub, but a live end-to-end test against your Supabase account still requires you to run the SQL migrations, configure email delivery and test with the four account roles.
