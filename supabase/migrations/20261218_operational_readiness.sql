@@ -59,7 +59,9 @@ create table if not exists public.application_events (
 );
 create index if not exists idx_application_events_application
   on public.application_events(application_id, created_at desc);
-alter table public.application_events enable row level security;\nrevoke all on table public.application_events from anon, authenticated;\ngrant select on table public.application_events to authenticated;
+alter table public.application_events enable row level security;
+revoke all on table public.application_events from anon, authenticated;
+grant select on table public.application_events to authenticated;
 
 drop policy if exists "read relevant application events" on public.application_events;
 create policy "read relevant application events" on public.application_events
