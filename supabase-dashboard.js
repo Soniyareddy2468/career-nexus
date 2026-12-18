@@ -274,6 +274,8 @@
       const ok = await requireStudentSession();
       if (!ok) return;
       await refreshAll();
+      window.cnStudentContext = () => ({ profile: currentProfile, jobs: jobsCache, user: currentUser });
+      window.dispatchEvent(new CustomEvent('cn:student-ready'));
       const profileForm = document.getElementById('studentProfileForm');
       if (profileForm) profileForm.addEventListener('submit', saveProfile);
       window.cnRenderProfile();
