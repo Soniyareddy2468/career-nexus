@@ -14,7 +14,16 @@ CareerNexus is a campus placement management platform connecting students, recru
 - **NexusAI:** Rule-based placement guidance demo.
 - **Responsive frontend:** Desktop, tablet and mobile layouts.
 
-## Operational readiness\n\n- No fabricated placement statistics or sample job vacancies are shown as live data.\n- Student navigation and job discovery use Supabase records only.\n- Academic eligibility includes active backlogs when the operational migration is applied.\n- Application status history is recorded in an audit table.\n- Assessment submissions are stored separately from assessment assignments and are final once submitted.\n- Role-based access relies on Supabase Auth and Row Level Security; verify with separate test accounts before onboarding real institutions.\n\n## Technology
+## Operational readiness
+
+- No fabricated placement statistics or sample job vacancies are shown as live data.
+- Student navigation and job discovery use Supabase records only.
+- Academic eligibility includes active backlogs when the operational migration is applied.
+- Application status history is recorded in an audit table.
+- Assessment submissions are stored separately from assessment assignments and are final once submitted.
+- Role-based access relies on Supabase Auth and Row Level Security; verify with separate test accounts before onboarding real institutions.
+
+## Technology
 
 - HTML, CSS and JavaScript
 - Supabase Auth
@@ -28,7 +37,8 @@ Follow [Supabase setup instructions](supabase/SETUP.md). Run the SQL files in th
 
 1. `supabase/schema.sql`
 2. `supabase/portal_permissions.sql`
-3. `supabase/migrations/20261217_production_hardening.sql`\n4. `supabase/migrations/20261218_operational_readiness.sql`
+3. `supabase/migrations/20261217_production_hardening.sql`
+4. `supabase/migrations/20261218_operational_readiness.sql`
 
 Then configure the Supabase Auth Site URL/redirect URLs and custom SMTP. Create verified staff accounts and assign their roles from the Supabase SQL Editor. Public signups are student-only by design.
 
