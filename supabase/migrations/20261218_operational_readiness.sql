@@ -175,6 +175,65 @@ create trigger mark_assessment_submitted_trigger
 after insert on public.assessment_submissions
 for each row execute function public.mark_assessment_submitted();
 
+
+-- Do not allow a recruiter to publish jobs for an unapproved company.
+create or replace function public.guard_job_publication()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.status = 'published' and not exists (
+    select 1 from public.companies c
+    where c.id = new.company_id and c.verification_status = 'approved'
+  ) then
+    raise exception 'A company must be approved before its jobs can be published.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists guard_job_publication_trigger on public.jobs;
+create trigger guard_job_publication_trigger
+before insert or update of status, company_id on public.jobs
+for each row execute function public.guard_job_publication();
+
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'jobs_max_backlogs_nonnegative'
+      and conrelid = 'public.jobs'::regclass
+  ) then
+    alter table public.jobs
+      add constraint jobs_max_backlogs_nonnegative check (max_backlogs >= 0);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'jobs_min_cgpa_valid'
+      and conrelid = 'public.jobs'::regclass
+  ) then
+    alter table public.jobs
+      add constraint jobs_min_cgpa_valid check (min_cgpa is null or (min_cgpa >= 0 and min_cgpa <= 10));
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'jobs_salary_range_valid'
+      and conrelid = 'public.jobs'::regclass
+  ) then
+    alter table public.jobs
+      add constraint jobs_salary_range_valid check (
+        (salary_min is null or salary_min >= 0)
+        and (salary_max is null or salary_max >= 0)
+        and (salary_min is null or salary_max is null or salary_min <= salary_max)
+      );
+  end if;
+end $;
+
+revoke all on table public.assessment_submissions from anon;
+grant select, insert on table public.assessment_submissions to authenticated;
+
 -- Keep job modification timestamps current.
 create or replace function public.touch_job_updated_at()
 returns trigger
