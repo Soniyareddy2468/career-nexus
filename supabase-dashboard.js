@@ -109,7 +109,7 @@
 
   async function loadAssessments() {
     const { data, error } = await client.from('assessments')
-      .select('id,title,instructions,due_at,status,score,jobs(title,companies(name))')
+      .select('id,title,instructions,due_at,status,score,jobs(title,companies(name)),assessment_submissions(id,submission_url,submitted_at)')
       .eq('student_user_id', currentUser.id).order('created_at', { ascending: false });
     if (error) throw error;
     window.cnUpcomingAssessments = data || [];
@@ -122,8 +122,30 @@
       '</p><p>' + esc(a.instructions || 'Follow the instructions shared by your recruiter.') +
       '</p>' + (a.score == null ? '' : '<b>Score: ' + esc(a.score) + '</b>') +
       (a.due_at ? '<p>Due: ' + esc(new Date(a.due_at).toLocaleString()) + '</p>' : '') +
+      (a.assessment_submissions?.length ? '<p><b>Submitted</b> · ' + esc(new Date(a.assessment_submissions[0].submitted_at).toLocaleString()) + '</p><a href="' + esc(a.assessment_submissions[0].submission_url) + '" target="_blank" rel="noopener">View submitted work</a>' :
+        (a.status === 'assigned' || a.status === 'in_progress' ? '<form class="assessment-submit" onsubmit="cnSubmitAssessment(event,\'' + esc(a.id) + '\')"><label>Submission link<input name="submission_url" type="url" placeholder="https://drive.google.com/..." required></label><label>Notes (optional)<textarea name="notes" rows="2" placeholder="Add a short submission note"></textarea></label><button class="btn" type="submit">Submit assessment</button></form>' : '')) +
       '</article>').join('') : '<article class="card"><h3>No assessments assigned</h3><p>Recruiter assessments will appear here.</p></article>';
   }
+
+  window.cnSubmitAssessment = async function(event, assessmentId) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector('button[type="submit"]');
+    if (button) { button.disabled = true; button.textContent = 'Submitting…'; }
+    const { error } = await client.from('assessment_submissions').insert({
+      assessment_id: assessmentId,
+      student_user_id: currentUser.id,
+      submission_url: String(values.get('submission_url') || '').trim(),
+      notes: String(values.get('notes') || '').trim() || null
+    });
+    if (error) {
+      if (button) { button.disabled = false; button.textContent = 'Submit assessment'; }
+      return toast(error.code === '23505' ? 'This assessment has already been submitted.' : error.message);
+    }
+    toast('Assessment submitted successfully.');
+    await loadAssessments();
+  };
 
   async function loadInterviews() {
     const { data, error } = await client.from('interviews')
