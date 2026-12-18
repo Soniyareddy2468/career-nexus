@@ -18,9 +18,10 @@ jobs:
           node-version: 20
       - name: Check JavaScript syntax
         run: |
-          set -e
-          for file in ./*.js; do
-            [ -f "$file" ] || continue
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
             echo "Checking $file"
             node --check "$file"
-          done
+          done < <(find . -type f -name '*.js' -not -path './.git/*' -print0)
+      - name: Smoke test local website assets
+        run: node scripts/smoke-check.mjs
